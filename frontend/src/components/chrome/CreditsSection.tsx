@@ -60,9 +60,11 @@ export const CreditsSection: React.FC<CreditsSectionProps> = ({
 
       {/* 2. Creator photo editorial frame */}
       <div className="mt-8 flex h-40 w-40 items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 sm:h-44 sm:w-44">
-        <div className="flex h-full w-full items-center justify-center rounded-xl border border-[var(--accent-gold)]/40 bg-[var(--bg-elevated)] font-display text-5xl font-semibold text-[var(--accent-gold)]">
-          AJ
-        </div>
+        <img
+          src="/creator.jpg"
+          alt="Angel Joseph"
+          className="h-full w-full rounded-xl border border-[var(--accent-gold)]/40 object-cover"
+        />
       </div>
 
       {/* 3. Large creator name */}
