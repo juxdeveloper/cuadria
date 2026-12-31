@@ -1,0 +1,184 @@
+@import "tailwindcss";
+
+:root {
+  /* Core Surfaces (Warm Charcoal / Espresso Stone) */
+  --bg-canvas: #18181b;
+  --bg-surface: #202023;
+  --bg-elevated: #27272b;
+  --border-hairline: #323136;
+
+  /* Typography */
+  --text-primary: #f4f1ea;
+  --text-secondary: #a19e96;
+  --text-muted: #716e68;
+  --text-on-ivory: #18181b;
+
+  /* Brand Accents */
+  --accent-ivory: #f5f0e6;
+  --accent-gold: #d4a359;
+  --accent-gold-muted: rgba(212, 163, 89, 0.14);
+
+  /* Cuadrix Identity (Warm orange harmonious with palette) */
+  --cuadrix-orange: #ffa94d;
+  --cuadrix-orange-face: rgba(255, 169, 77, 0.28);
+  --cuadrix-orange-edge: rgba(255, 192, 120, 0.85);
+  --cuadrix-eye: #18181b;
+
+  /* Extended 10-Tone Editorial Paper Palette for Subjects (ALWAYS pair with #18181B text, WCAG AA+) */
+  --subject-1-ivory: #f3efe6;
+  --subject-2-sage: #a7b89e;
+  --subject-3-slate: #8fa8be;
+  --subject-4-ochre: #d99b66;
+  --subject-5-terracotta: #d48c82;
+  --subject-6-lavender: #b4a7c7;
+  --subject-7-sand: #d9c99e;
+  --subject-8-seafoam: #92b8b1;
+  --subject-9-rose: #cda1ae;
+  --subject-10-olive: #b8b58a;
+
+  /* Semantic & Live Quota Traffic Light */
+  --status-open: #10b981;
+  --status-warn: #d4a359;
+  --status-conflict: #e11d48;
+  --status-disabled: #3f3e44;
+
+  /* Font Stacks */
+  --font-display: 'Newsreader', 'Instrument Serif', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: pan-x pan-y;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  input,
+  textarea,
+  [contenteditable="true"] {
+    user-select: text;
+    -webkit-user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  * {
+    border-color: var(--border-hairline);
+  }
+
+  ::selection {
+    background-color: var(--accent-gold-muted);
+    color: var(--accent-ivory);
+  }
+
+  /* Smooth subtle transitions without neon glows or blur */
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-property: color, background-color, border-color, opacity, transform;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* Font utility classes */
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.font-sans {
+  font-family: var(--font-sans);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Editorial warm dark charcoal scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hairline) var(--bg-canvas);
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--border-hairline);
+  border-radius: 9999px;
+  border: 2px solid var(--bg-canvas);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-muted);
+}
+
+/* Active tab indicator */
+.tab-active {
+  border-bottom: 2px solid var(--accent-gold);
+  color: var(--text-primary);
+}
+
+/* Zero scrollbars lock used on /app/generador/resultados (both PC & mobile) */
+html.results-no-scroll,
+body.results-no-scroll {
+  overflow: hidden !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+html.results-no-scroll::-webkit-scrollbar,
+body.results-no-scroll::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Bulletproof scrollbar killer for reel scroller (including Android Chrome overlay thumbs) */
+.reel-no-scrollbar {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.reel-no-scrollbar::-webkit-scrollbar,
+.reel-no-scrollbar::-webkit-scrollbar-thumb,
+.reel-no-scrollbar::-webkit-scrollbar-track {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+/* Honor OS reduced-motion preference to save battery & improve accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
