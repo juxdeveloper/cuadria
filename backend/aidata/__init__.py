@@ -1,3 +1,3 @@
-"""Chronos AI Batch CLI Manager (`aidata`)."""
+"""Cuadria AI Batch CLI Manager (`aidata`)."""
 
 __version__ = "1.0.0"

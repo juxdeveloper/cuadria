@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Single-letter CLI manager (`cdata`) for Chronos background scraping daemon.
+"""Single-letter CLI manager (`cdata`) for Cuadria background scraping daemon.
 
 Commands:
   cdata h                   Help

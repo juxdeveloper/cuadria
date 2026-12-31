@@ -1,4 +1,4 @@
-# `cdata` — Chronos Data CLI Manager Reference
+# `cdata` — Cuadria Data CLI Manager Reference
 
 > LLM-optimized architecture and operations guide for the global `cdata` utility (`/usr/local/bin/cdata`).
 

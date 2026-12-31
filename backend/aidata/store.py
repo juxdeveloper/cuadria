@@ -10,8 +10,8 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from chronos_ai.db import SQL_USEFUL_REVIEW_FILTER
-from chronos_ai.prompt import PROMPT_VERSION
+from cuadria_ai.db import SQL_USEFUL_REVIEW_FILTER
+from cuadria_ai.prompt import PROMPT_VERSION
 
 
 class JobConflictError(RuntimeError):

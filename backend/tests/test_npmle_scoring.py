@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chronos_scoring.engine import (
+from cuadria_scoring.engine import (
     NPMLEConfig,
     bayesian_ai_update,
     fit_npmle_1d,

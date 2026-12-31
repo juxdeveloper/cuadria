@@ -25,7 +25,7 @@ import threading
 import time
 from typing import Any
 
-from chronos_scrapers.config import Settings, configure_logging
+from cuadria_scrapers.config import Settings, configure_logging
 
 from .paths import (
     DAEMON_LOG,

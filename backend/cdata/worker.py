@@ -12,10 +12,10 @@ import logging
 import sys
 from typing import Any
 
-from chronos_scrapers.config import Settings, configure_logging
-from chronos_scrapers.db import Database
-from chronos_scrapers.external import CedulaScraper, MisProfesoresScraper
-from chronos_scrapers.schools import SCHOOL_SCRAPERS
+from cuadria_scrapers.config import Settings, configure_logging
+from cuadria_scrapers.db import Database
+from cuadria_scrapers.external import CedulaScraper, MisProfesoresScraper
+from cuadria_scrapers.schools import SCHOOL_SCRAPERS
 
 from .store import TaskStore
 from .tasks import SCHOOL_TASKS, resolve_task

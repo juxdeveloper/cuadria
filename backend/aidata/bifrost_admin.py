@@ -23,7 +23,7 @@ DEFAULT_ROUTER_NAME = "chronos-priority-router"
 
 @dataclass(frozen=True)
 class ProviderSpec:
-    """Canonical provider/model mapping for Chronos."""
+    """Canonical provider/model mapping for Cuadria."""
 
     provider: str
     model: str

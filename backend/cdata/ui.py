@@ -119,7 +119,7 @@ def _daemon_header(daemon_state: dict[str, Any], live_ping: dict[str, Any] | Non
             counts[s] += 1
 
     header = Text()
-    header.append("Chronos Data Manager  ", style="bold white")
+    header.append("Cuadria Data Manager  ", style="bold white")
     header.append_text(badge)
     if pid:
         header.append(f"  pid={pid}", style="dim")
@@ -303,7 +303,7 @@ def render_task_detail(console: Console, spec: TaskSpec, row: dict[str, Any] | N
 def render_task_catalog(console: Console) -> None:
     """Render `cdata t` — all tasks in pipeline order."""
     tbl = Table(
-        title="[bold bright_white]Chronos Data Pipeline Tasks (Steps 1–7)[/bold bright_white]",
+        title="[bold bright_white]Cuadria Data Pipeline Tasks (Steps 1–7)[/bold bright_white]",
         box=box.ROUNDED,
         header_style="bold bright_cyan",
         padding=(0, 1),
@@ -329,7 +329,7 @@ def render_task_catalog(console: Console) -> None:
 def render_help(console: Console) -> None:
     """Render `cdata h` — concise command cheatsheet."""
     tbl = Table(
-        title="[bold bright_white]cdata — Chronos Data CLI Manager[/bold bright_white]",
+        title="[bold bright_white]cdata — Cuadria Data CLI Manager[/bold bright_white]",
         box=box.ROUNDED,
         header_style="bold bright_cyan",
         show_lines=False,
@@ -375,7 +375,7 @@ def render_db_info(console: Console, info: dict[str, Any]) -> None:
     schools: list[dict[str, Any]] = info.get("schools") or []
 
     header = Text()
-    header.append("Chronos PostgreSQL Summary  ", style="bold white")
+    header.append("Cuadria PostgreSQL Summary  ", style="bold white")
     header.append("│  ", style="grey37")
     header.append(f"offerings:{totals.get('official.course_offerings', 0):,}  ", style="bright_cyan")
     header.append(f"profs:{totals.get('official.instructors', 0):,}  ", style="bright_white")

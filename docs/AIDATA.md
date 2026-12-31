@@ -1,33 +1,33 @@
-# `aidata` — Chronos AI Batch Analysis Reference
+# `aidata` — Cuadria AI Batch Analysis Reference
 
-> LLM-optimized architecture and operations guide for the `aidata` global CLI (`/usr/local/bin/aidata`) and the `chronos_ai` analysis package. Implements [CHRONOS.md](file:///home/ubuntu/chronos/CHRONOS.md) §5 (Data Analysis and AI Insights) by generating precomputed Spanish AI profiles into `ai.professor_insights`.
+> LLM-optimized architecture and operations guide for the `aidata` global CLI (`/usr/local/bin/aidata`) and the `cuadria_ai` analysis package. Implements [CUADRIA.md](file:///home/ubuntu/chronos/CUADRIA.md) §5 (Data Analysis and AI Insights) by generating precomputed Spanish AI profiles into `ai.professor_insights`.
 
 ## 1. Overview
 
 ```text
 official.instructors ─┐
-augmented.mp_merged_profiles + mp_reviews ─┴─► chronos_ai (filter → select → prompt) ─► Bifrost gateway ─► free-tier LLM providers
+augmented.mp_merged_profiles + mp_reviews ─┴─► cuadria_ai (filter → select → prompt) ─► Bifrost gateway ─► free-tier LLM providers
                                                                                               │
                                                                   ai.professor_insights ◄─────┘ (strict JSON, reason-before-score)
 ```
 
-- **Gateway**: the pre-installed [Bifrost](http://127.0.0.1:8080) daemon (`/v1/chat/completions`, virtual key `chronos-ai`, header `x-bf-vk`). Chronos never configures provider keys; they live only in `/home/ubuntu/.bifrost/.env` (`chmod 600`). `chronos_ai`/`aidata` only handle data and call Bifrost.
+- **Gateway**: the pre-installed [Bifrost](http://127.0.0.1:8080) daemon (`/v1/chat/completions`, virtual key `chronos-ai`, header `x-bf-vk`). Cuadria never configures provider keys; they live only in `/home/ubuntu/.bifrost/.env` (`chmod 600`). `cuadria_ai`/`aidata` only handle data and call Bifrost.
 - **Prompt**: `PROMPT_VERSION = "v2.0-es"`, fully Spanish, ultra-compact (`1,972` chars / `~658` est. tokens system prompt + `~724` est. tokens strict JSON Schema = `~1,382` est. tokens fixed overhead). Enforces concrete inferred values for every field and explicitly forbids refusal phrases (`"no se puede determinar"`, `"no especificada"`, `"sin evidencia"`).
 - **Output**: strict JSON (19 required fields, `extra="forbid"`, Pydantic v2 validation) where each metric emits `*_reason` **before** `*_score` (chain-of-thought-then-grade), followed by `expected_evaluation` (approximate percentages summing to 100% on separate lines + auto-normalized blank line `\n\n` + brief rationale), plus `advantages` / `disadvantages` (up to 10 each, deduplicated). `professor_score`, `difficulty_score`, and `global_score` (50/50) are computed deterministically by PostgreSQL `GENERATED ALWAYS` columns (see [DATABASE.md](file:///home/ubuntu/chronos/docs/DATABASE.md)).
-- **Refusal protection**: `_FORBIDDEN_REFUSAL_RE` in [schemas.py](file:///home/ubuntu/chronos/chronos_ai/schemas.py) rejects any response containing `"no se puede determinar"`, `"no es posible determinar"`, `"no especificada"`, or `"no especificado"` in any `*_reason` or `expected_evaluation`, and requires `expected_evaluation` to start with a percentage line (`NN% ...`).
+- **Refusal protection**: `_FORBIDDEN_REFUSAL_RE` in [schemas.py](file:///home/ubuntu/chronos/cuadria_ai/schemas.py) rejects any response containing `"no se puede determinar"`, `"no es posible determinar"`, `"no especificada"`, or `"no especificado"` in any `*_reason` or `expected_evaluation`, and requires `expected_evaluation` to start with a percentage line (`NN% ...`).
 - **Reasoning & determinism**: `temperature=0.1` and `reasoning_effort="high"` by default (automatic fallback `xhigh`/`max` → `high` → omitted if a provider rejects it).
 
 ## 2. Layout
 
 ```text
-chronos_ai/
+cuadria_ai/
 ├── config.py          # AISettings (env + CLI overrides)
 ├── schemas.py         # ReviewRecord, ProfessorInputBundle, ProfessorAnalysisOutput, strict JSON Schema
 ├── prompt.py          # SYSTEM_PROMPT_ES, noise filter, stratified review selection, per-comment format
 ├── db.py              # AIDatabase: candidates, bundle fetch, source hash, atomic save_insight
 ├── bifrost_client.py  # async httpx client (fallbacks, retries, auth fail-fast)
 ├── pipeline.py        # process_one_professor, run_batch
-└── __main__.py        # `python -m chronos_ai preview|single|batch`
+└── __main__.py        # `python -m cuadria_ai preview|single|batch`
 aidata/
 ├── cli.py             # single-letter commands (h u d f s n p r q m t)
 ├── daemon.py          # detached Unix-socket supervisor (.aidata/daemon.sock)
@@ -45,8 +45,8 @@ Only the minimum evidence is sent. **Never sent**: SEP `cédula` data, emails, s
 
 1. **Noise filtering before every request** (`SQL_USEFUL_REVIEW_FILTER` in SQL + `classify_review_noise()` in Python): blank, placeholders (`[comentario esperando revisión]`, `[comentario bloqueado]`…), punctuation/emoji/digits-only, repeated-letter garbage, trivial single words. ~80% of downloaded reviews are useful. Professors with 0 useful reviews are skipped automatically.
 2. **Deduplication** of normalized review texts.
-3. **Stratified selection** (only when over `CHRONOS_AI_MAX_REVIEWS`, default 500): 50% most recent, 30% most informative, 20% score extremes, ≤50% per subject.
-4. **Token budget** (`CHRONOS_AI_MAX_INPUT_TOKENS`, default 45000; Groq auto-clamped to 5600).
+3. **Stratified selection** (only when over `CUADRIA_AI_MAX_REVIEWS`, default 500): 50% most recent, 30% most informative, 20% score extremes, ≤50% per subject.
+4. **Token budget** (`CUADRIA_AI_MAX_INPUT_TOKENS`, default 45000; Groq auto-clamped to 5600).
 5. **Prompt payload**: professor name, one summary line (review count, mandatory-attendance %, avg given grade, MisProfesores score/recommendation/difficulty, top 5 tags), then compact lines `[YYYY-MM | Materia | X/10 | facilidad Y/10] texto`.
 6. **Idempotency**: `source_reviews_hash` (SHA-256 of all evidence) + `prompt_version` (`v2.0-es`); unchanged profiles with the current prompt version are skipped, while older prompt versions (e.g. `v1.0-es`) are automatically treated as stale/pending. `--force` re-analyzes unconditionally. Saves are atomic (previous row → `is_latest=false`, preserved for audit; new row inserted with `is_latest=true`).
 
@@ -132,11 +132,11 @@ Watcher log: `.aidata/logs/chain_after_fingenieria.log`.
 ## 10. Tests
 
 ```bash
-.venv/bin/python -m pytest -q tests/test_chronos_ai.py tests/test_aidata.py   # 13 tests
+.venv/bin/python -m pytest -q tests/test_cuadria_ai.py tests/test_aidata.py   # 13 tests
 ```
 Covers schema ordering, `expected_evaluation` percentage/blank-line/refusal validation, review selection/noise filter, prompt rendering, source hash, Bifrost client fallbacks, DB round trip (`50/50` `global_score`), provider alias/slots/cooldown, quota ETAs + strikeout rendering, job consolidation and in-place resume.
 
 
 ## Automatic `real_score` recompute
 
-When a job completes or pauses with `saved > 0`, [aidata/worker.py](file:///home/ubuntu/chronos/aidata/worker.py) calls `chronos_scoring.safe_recompute_scores()` once (non-throwing, advisory-locked, atomic). Raw AI scores are never modified. See [SCORING.md](file:///home/ubuntu/chronos/docs/SCORING.md). Workers started before this hook was added pick it up on their next job launch.
+When a job completes or pauses with `saved > 0`, [aidata/worker.py](file:///home/ubuntu/chronos/aidata/worker.py) calls `cuadria_scoring.safe_recompute_scores()` once (non-throwing, advisory-locked, atomic). Raw AI scores are never modified. See [SCORING.md](file:///home/ubuntu/chronos/docs/SCORING.md). Workers started before this hook was added pick it up on their next job launch.

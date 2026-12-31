@@ -22,7 +22,7 @@ from aidata.ui import (
     render_overview,
     render_providers_table,
 )
-from chronos_ai.config import AISettings
+from cuadria_ai.config import AISettings
 
 
 def _load_router_safe(store: AIDataStore) -> tuple[dict | None, str | None]:

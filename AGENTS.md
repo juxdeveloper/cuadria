@@ -13,12 +13,12 @@ cuadria/
 ├── .env.example               # Backend environment variable template
 ├── backend/                   # Python 3.12+ backend services, scrapers, AI pipelines & tests
 │   ├── requirements.txt       # Python dependencies
-│   ├── chronos_scrapers/      # UNAM faculty & external (SIAE, SEP Cédula, MisProfesores) scrapers
+│   ├── cuadria_scrapers/      # UNAM faculty & external (SIAE, SEP Cédula, MisProfesores) scrapers
 │   ├── cdata/                 # Scraper background daemon & Rich TUI/CLI manager
-│   ├── chronos_ai/            # LLM prompt engineering, Pydantic schemas & Bifrost client
+│   ├── cuadria_ai/            # LLM prompt engineering, Pydantic schemas & Bifrost client
 │   ├── aidata/                # AI batch analysis daemon & CLI (Bifrost multi-provider router)
-│   ├── chronos_scoring/       # Global 1D NPMLE + Bayesian AI professor scoring engine
-│   ├── chronos_export/        # Tiered public + AES-256-GCM static packager & local dev API server
+│   ├── cuadria_scoring/       # Global 1D NPMLE + Bayesian AI professor scoring engine
+│   ├── cuadria_export/        # Tiered public + AES-256-GCM static packager & local dev API server
 │   ├── ragdata/               # Vector embedding & RAG document indexing worker
 │   ├── aiserve/               # Cuadrix RAG inference HTTP server, router, quota & 12 screen skills
 │   └── tests/                 # Backend pytest suite
@@ -47,11 +47,11 @@ cuadria/
 
 ### Backend (`backend/`)
 - **Stack**: Python, `psycopg` (PostgreSQL + `pgvector`), `httpx`, `pydantic`, `numpy`, `cryptography`, `rich`.
-- **Execution**: Run Python modules from `backend/` with `PYTHONPATH=.` (e.g., `python -m chronos_scoring`, `python -m chronos_export`, `python -m pytest tests/`).
+- **Execution**: Run Python modules from `backend/` with `PYTHONPATH=.` (e.g., `python -m cuadria_scoring`, `python -m cuadria_export`, `python -m pytest tests/`).
 - **Clear Separation**:
-  - **Ingestion**: `chronos_scrapers` + `cdata`
-  - **AI & Scoring**: `chronos_ai` + `aidata` + `chronos_scoring`
-  - **Packaging & Local API**: `chronos_export`
+  - **Ingestion**: `cuadria_scrapers` + `cdata`
+  - **AI & Scoring**: `cuadria_ai` + `aidata` + `cuadria_scoring`
+  - **Packaging & Local API**: `cuadria_export`
   - **RAG Inference**: `ragdata` + `aiserve`
 
 ## Security & Privacy Rules (Strict)

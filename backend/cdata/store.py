@@ -8,7 +8,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from chronos_scrapers.config import Settings
+from cuadria_scrapers.config import Settings
 
 from .tasks import TaskSpec
 

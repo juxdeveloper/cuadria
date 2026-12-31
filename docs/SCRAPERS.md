@@ -1,18 +1,18 @@
-# Chronos Unified Scraping Framework Reference
+# Cuadria Unified Scraping Framework Reference
 
 > LLM-optimized architecture and CLI reference. Original specs and raw samples remain untouched in `scrap/`.
 
 ## 1. Module Layout (Single Responsibility Principle)
 
 ```text
-chronos_scrapers/
+cuadria_scrapers/
 ├── config.py                  # .env loader & logging setup
 ├── models.py                  # Immutable dataclasses (OfferingInput, InstructorInput, ScheduleBlockInput, ...)
 ├── normalize.py               # Pure text/name/title/day/time/LICENCIATURA/SHA-256 helpers
 ├── http_client.py             # Resilient stdlib HTTP client (rate limit, retries, backoff, TLS, cookies, gzip)
 ├── db.py                      # Pooled psycopg v3 repository (atomic batch upserts, checkpoints, fuzzy linking, merging)
 ├── base.py                    # Parent classes: BaseScraper & BaseSchoolScraper (SIGINT/SIGTERM, runs, checkpoints)
-├── cli.py                     # Unified CLI entrypoint (`python -m chronos_scrapers ...`)
+├── cli.py                     # Unified CLI entrypoint (`python -m cuadria_scrapers ...`)
 ├── schools/                   # Modular child scrapers (1 file per UNAM school, inheriting BaseSchoolScraper)
 │   ├── __init__.py            # SCHOOL_SCRAPERS registry
 │   ├── fingenieria.py         # Facultad de Ingeniería (static JS catalog + per-subject HTML, live quota, L+ linking)
@@ -61,23 +61,23 @@ Always activate `.venv` or invoke `.venv/bin/python`:
 
 ```bash
 # 0. Apply pending SQL migrations (idempotent)
-.venv/bin/python -m chronos_scrapers migrate
+.venv/bin/python -m cuadria_scrapers migrate
 
 # Step 1: Official UNAM schools (all 8 or one at a time)
-.venv/bin/python -m chronos_scrapers schools --all
-.venv/bin/python -m chronos_scrapers school fingenieria
-.venv/bin/python -m chronos_scrapers.schools.fciencias --limit 5
+.venv/bin/python -m cuadria_scrapers schools --all
+.venv/bin/python -m cuadria_scrapers school fingenieria
+.venv/bin/python -m cuadria_scrapers.schools.fciencias --limit 5
 
 # Steps 2-6: misprofesores.com (full pipeline or one step at a time)
-.venv/bin/python -m chronos_scrapers misprofesores --step all
-.venv/bin/python -m chronos_scrapers misprofesores --step universities        # Step 2
-.venv/bin/python -m chronos_scrapers misprofesores --step link-institutions   # Step 3
-.venv/bin/python -m chronos_scrapers misprofesores --step professors          # Step 4
-.venv/bin/python -m chronos_scrapers misprofesores --step link-professors     # Step 5
-.venv/bin/python -m chronos_scrapers misprofesores --step profiles            # Step 6
+.venv/bin/python -m cuadria_scrapers misprofesores --step all
+.venv/bin/python -m cuadria_scrapers misprofesores --step universities        # Step 2
+.venv/bin/python -m cuadria_scrapers misprofesores --step link-institutions   # Step 3
+.venv/bin/python -m cuadria_scrapers misprofesores --step professors          # Step 4
+.venv/bin/python -m cuadria_scrapers misprofesores --step link-professors     # Step 5
+.venv/bin/python -m cuadria_scrapers misprofesores --step profiles            # Step 6
 
 # Steps 7-8: SEP Cédula Profesional (fetch, disambiguate & link earliest LICENCIATURA EN degree)
-.venv/bin/python -m chronos_scrapers cedula
+.venv/bin/python -m cuadria_scrapers cedula
 ```
 
 ### Resumability & Flags
@@ -114,4 +114,4 @@ Always activate `.venv` or invoke `.venv/bin/python`:
 
 ## Automatic `real_score` recompute
 
-`rebuild_mp_merged_profiles()` in [chronos_scrapers/db.py](file:///home/ubuntu/chronos/chronos_scrapers/db.py) calls `safe_recompute_scores(dsn)` once at the end when `merged_count > 0`. See [SCORING.md](file:///home/ubuntu/chronos/docs/SCORING.md).
+`rebuild_mp_merged_profiles()` in [cuadria_scrapers/db.py](file:///home/ubuntu/chronos/cuadria_scrapers/db.py) calls `safe_recompute_scores(dsn)` once at the end when `merged_count > 0`. See [SCORING.md](file:///home/ubuntu/chronos/docs/SCORING.md).

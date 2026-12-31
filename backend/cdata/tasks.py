@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class TaskSpec:
-    """Static definition of one runnable Chronos DB task."""
+    """Static definition of one runnable Cuadria DB task."""
 
     step: str                       # Display step label: '1', '1.1'..'1.8', '2'..'7'
     key: str                        # Canonical slug stored in ops.cdata_tasks.task_key

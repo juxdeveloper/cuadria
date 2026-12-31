@@ -9,7 +9,7 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 import pytest
 
-from chronos_export.crypto import (
+from cuadria_export.crypto import (
     decrypt_envelope,
     encrypt_bytes,
     key_id_for,
@@ -76,7 +76,7 @@ def test_aes_gcm_roundtrip_and_wrong_key() -> None:
 
 def test_exported_manifest_and_zero_leaks() -> None:
     manifest_path = DATA_DIR / "schools.json"
-    assert manifest_path.exists(), "Run `python -m chronos_export` first"
+    assert manifest_path.exists(), "Run `python -m cuadria_export` first"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["schema_version"] == 3
     assert len(manifest["schools"]) >= 7

@@ -1,6 +1,6 @@
-# Chronos Reliability Scoring (`chronos_scoring`)
+# Cuadria Reliability Scoring (`cuadria_scoring`)
 
-> Concise reference for the high-reliability `official.instructors.real_score` column. Implementation: [chronos_scoring/engine.py](file:///home/ubuntu/chronos/chronos_scoring/engine.py), schema: [006_npmle_real_score.sql](file:///home/ubuntu/chronos/db/migrations/006_npmle_real_score.sql).
+> Concise reference for the high-reliability `official.instructors.real_score` column. Implementation: [cuadria_scoring/engine.py](file:///home/ubuntu/chronos/cuadria_scoring/engine.py), schema: [006_npmle_real_score.sql](file:///home/ubuntu/chronos/db/migrations/006_npmle_real_score.sql).
 
 ## 1. Overview
 
@@ -39,5 +39,5 @@
 ## 4. Usage
 
 ```bash
-.venv/bin/python -m chronos_scoring
+.venv/bin/python -m cuadria_scoring
 ```

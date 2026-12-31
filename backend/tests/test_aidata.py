@@ -19,7 +19,7 @@ from aidata.bifrost_admin import (
 from aidata.store import AIDataStore, JobConflictError, merge_provider_stats
 from aidata.ui import compute_provider_depletion_eta, render_providers_table
 from aidata.worker import ProviderSlot, build_provider_slots
-from chronos_ai.prompt import classify_review_noise, is_useful_review_text
+from cuadria_ai.prompt import classify_review_noise, is_useful_review_text
 
 
 def test_noise_classifier_cases() -> None:

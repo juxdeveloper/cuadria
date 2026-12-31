@@ -13,7 +13,7 @@ export interface UnlockResponse {
   mode?: string;
   kid: string;
   key?: string; // base64 or base64url encoded raw AES-256 key bytes
-  key_b64?: string; // returned by chronos_export/serve.py
+  key_b64?: string; // returned by cuadria_export/serve.py
   alg?: string;
   user?: {
     email: string;

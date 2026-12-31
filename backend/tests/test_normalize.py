@@ -1,8 +1,8 @@
-"""Unit tests for chronos_scrapers.normalize."""
+"""Unit tests for cuadria_scrapers.normalize."""
 
 from datetime import date, time
 
-from chronos_scrapers.normalize import (
+from cuadria_scrapers.normalize import (
     canonicalize_term,
     compute_review_hash,
     extract_licenciatura_profession,

@@ -198,7 +198,7 @@ def _progress_bar(done: int, total: int, width: int = 10) -> str:
 def render_help(console: Console) -> None:
     """Display concise Rich command cheatsheet matching `cdata h`."""
     table = Table(
-        title="aidata — Chronos AI Batch CLI Manager",
+        title="aidata — Cuadria AI Batch CLI Manager",
         box=box.ROUNDED,
         header_style="bold cyan",
         show_lines=False,
@@ -597,7 +597,7 @@ def render_job_detail(console: Console, job: dict[str, Any]) -> None:
 
 def render_overview(console: Console, ov: dict[str, Any]) -> None:
     """Render dataset eligibility, completion, and review noise filtering stats (`aidata t`)."""
-    t = Table(title=f"Chronos AI Dataset Overview (prompt={ov['prompt_version']})", box=box.ROUNDED, header_style="bold cyan")
+    t = Table(title=f"Cuadria AI Dataset Overview (prompt={ov['prompt_version']})", box=box.ROUNDED, header_style="bold cyan")
     t.add_column("Metric", style="white")
     t.add_column("Count", justify="right", style="bold white")
     t.add_column("Notes", style="dim")

@@ -19,11 +19,11 @@ flowchart TB
     end
 
     subgraph Backend["Backend (Python — backend/)"]
-        SCRAP["chronos_scrapers + cdata<br/>Resumable Scrapers & Daemon"]
+        SCRAP["cuadria_scrapers + cdata<br/>Resumable Scrapers & Daemon"]
         DB[("PostgreSQL + pgvector<br/>(Private Runtime Store)")]
-        AI["chronos_ai + aidata<br/>Bifrost LLM Batch Pipeline"]
-        SCORE["chronos_scoring<br/>1D NPMLE + Bayesian Scoring"]
-        EXPORT["chronos_export<br/>Tiered Public + AES-256-GCM Packager"]
+        AI["cuadria_ai + aidata<br/>Bifrost LLM Batch Pipeline"]
+        SCORE["cuadria_scoring<br/>1D NPMLE + Bayesian Scoring"]
+        EXPORT["cuadria_export<br/>Tiered Public + AES-256-GCM Packager"]
         RAGIDX["ragdata<br/>Vector Embedding Worker"]
         AISERVE["aiserve<br/>Cuadrix RAG Router, Skills & Quota"]
     end
@@ -103,9 +103,9 @@ cp ../.env.example ../.env    # Configure local PostgreSQL & gateway keys
 pytest tests/
 
 # Run individual backend services
-python -m chronos_scoring --help
-python -m chronos_export --help
-python -m chronos_export.serve --port 8787
+python -m cuadria_scoring --help
+python -m cuadria_export --help
+python -m cuadria_export.serve --port 8787
 python -m aiserve --help
 ```
 
@@ -115,7 +115,7 @@ python -m aiserve --help
 
 - [`docs/FRONTEND.md`](docs/FRONTEND.md) — Frontend PWA architecture, offline vault, sync & Cloudflare Pages deployment
 - [`docs/EXPORT.md`](docs/EXPORT.md) — Tiered public + AES-256-GCM packaging, `sem4` gate & Pages Functions
-- [`docs/AIDATA.md`](docs/AIDATA.md) — `aidata` AI batch CLI, `chronos_ai` pipeline & Bifrost gateway
+- [`docs/AIDATA.md`](docs/AIDATA.md) — `aidata` AI batch CLI, `cuadria_ai` pipeline & Bifrost gateway
 - [`docs/SCORING.md`](docs/SCORING.md) — Global 1D NPMLE + Bayesian AI `real_score` methodology
 - [`docs/SCRAPERS.md`](docs/SCRAPERS.md) — Official & external scraper architecture
 - [`docs/CDATA.md`](docs/CDATA.md) — `cdata` scraper daemon & CLI manager

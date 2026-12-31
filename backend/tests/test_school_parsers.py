@@ -3,14 +3,14 @@
 import json
 from pathlib import Path
 
-from chronos_scrapers.schools.fciencias import extract_drupal_settings, parse_subject_groups
-from chronos_scrapers.schools.fes_acatlan import parse_acatlan_html
-from chronos_scrapers.schools.fes_aragon import parse_aragon_rows
-from chronos_scrapers.schools.fes_zaragoza import extract_events_json, parse_zaragoza_events
-from chronos_scrapers.schools.ffilosofia import parse_plan_html
-from chronos_scrapers.schools.fingenieria import parse_subject_html
-from chronos_scrapers.schools.fpoliticas import parse_area_html
-from chronos_scrapers.schools.fsocial import parse_fsocial_html
+from cuadria_scrapers.schools.fciencias import extract_drupal_settings, parse_subject_groups
+from cuadria_scrapers.schools.fes_acatlan import parse_acatlan_html
+from cuadria_scrapers.schools.fes_aragon import parse_aragon_rows
+from cuadria_scrapers.schools.fes_zaragoza import extract_events_json, parse_zaragoza_events
+from cuadria_scrapers.schools.ffilosofia import parse_plan_html
+from cuadria_scrapers.schools.fingenieria import parse_subject_html
+from cuadria_scrapers.schools.fpoliticas import parse_area_html
+from cuadria_scrapers.schools.fsocial import parse_fsocial_html
 
 SAMPLES_ROOT = Path(__file__).resolve().parent.parent / "scrap" / "schools"
 

@@ -84,3 +84,36 @@ def test_rate_limiter_enforces_rpd() -> None:
     lim._daily_reqs = 1
     assert lim.acquire(100, items=1) is False
     assert estimate_tokens("Cálculo Diferencial e Integral UNAM") > 0
+
+
+def test_upsert_user_reconciles_email_conflict() -> None:
+    import os
+    import uuid
+    import psycopg
+    from dotenv import load_dotenv
+    from aiserve.analytics import upsert_user
+
+    load_dotenv(".env")
+    db_url = os.getenv("DATABASE_URL")
+    if not db_url:
+        pytest.skip("DATABASE_URL not configured")
+
+    email = f"pytest-{uuid.uuid4().hex[:8]}@example.test"
+    sub_old = f"sub-old-{uuid.uuid4().hex[:8]}"
+    sub_new = f"sub-new-{uuid.uuid4().hex[:8]}"
+
+    id1 = upsert_user(google_sub=sub_old, email=email)
+    assert id1 is not None
+    try:
+        id2 = upsert_user(google_sub=sub_new, email=email)
+        assert id2 == id1
+        with psycopg.connect(db_url) as conn:
+            row = conn.execute(
+                "SELECT google_sub, login_count FROM app.users WHERE id = %s",
+                (id1,),
+            ).fetchone()
+        assert row == (sub_new, 2)
+    finally:
+        with psycopg.connect(db_url) as conn:
+            conn.execute("DELETE FROM app.users WHERE id = %s", (id1,))
+            conn.commit()

@@ -9,9 +9,9 @@ from datetime import date, time
 
 import pytest
 
-from chronos_scrapers.config import Settings
-from chronos_scrapers.db import Database
-from chronos_scrapers.models import (
+from cuadria_scrapers.config import Settings
+from cuadria_scrapers.db import Database
+from cuadria_scrapers.models import (
     AvailabilityInput,
     CedulaInput,
     InstructorInput,
@@ -21,7 +21,7 @@ from chronos_scrapers.models import (
     OfferingInput,
     ScheduleBlockInput,
 )
-from chronos_scrapers.normalize import compute_review_hash
+from cuadria_scrapers.normalize import compute_review_hash
 
 
 @pytest.fixture(scope="module")

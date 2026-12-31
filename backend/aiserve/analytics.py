@@ -49,24 +49,48 @@ def upsert_user(
     try:
         with psycopg.connect(db_url, connect_timeout=3) as conn:
             with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    INSERT INTO app.users (google_sub, email, last_login_at, login_count, updated_at)
-                    VALUES (%s, %s, now(), 1, now())
-                    ON CONFLICT (google_sub) DO UPDATE
-                      SET email = CASE
-                            WHEN EXCLUDED.email NOT LIKE '%%@google-sub.local' THEN EXCLUDED.email
-                            ELSE app.users.email
-                          END,
-                          display_name = NULL,
-                          last_login_at = now(),
-                          login_count = app.users.login_count + 1,
-                          updated_at = now()
-                    RETURNING id
-                    """,
-                    (sub, clean_email),
-                )
-                row = cur.fetchone()
+                is_real_email = not clean_email.endswith("@google-sub.local")
+                try:
+                    cur.execute("SAVEPOINT upsert_user_sp")
+                    cur.execute(
+                        """
+                        INSERT INTO app.users (google_sub, email, last_login_at, login_count, updated_at)
+                        VALUES (%s, %s, now(), 1, now())
+                        ON CONFLICT (google_sub) DO UPDATE
+                          SET email = CASE
+                                WHEN EXCLUDED.email NOT LIKE '%%@google-sub.local' THEN EXCLUDED.email
+                                ELSE app.users.email
+                              END,
+                              display_name = NULL,
+                              last_login_at = now(),
+                              login_count = app.users.login_count + 1,
+                              updated_at = now()
+                        RETURNING id
+                        """,
+                        (sub, clean_email),
+                    )
+                    row = cur.fetchone()
+                    cur.execute("RELEASE SAVEPOINT upsert_user_sp")
+                except psycopg.errors.UniqueViolation:
+                    cur.execute("ROLLBACK TO SAVEPOINT upsert_user_sp")
+                    if not is_real_email:
+                        raise
+                    # Email already exists under a different/truncated google_sub:
+                    # reconcile it in place to preserve chat_queries history.
+                    cur.execute(
+                        """
+                        UPDATE app.users
+                        SET google_sub = %s,
+                            display_name = NULL,
+                            last_login_at = now(),
+                            login_count = login_count + 1,
+                            updated_at = now()
+                        WHERE lower(email) = %s
+                        RETURNING id
+                        """,
+                        (sub, clean_email),
+                    )
+                    row = cur.fetchone()
                 conn.commit()
                 return int(row[0]) if row else None
     except Exception as exc:

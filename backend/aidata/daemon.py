@@ -23,7 +23,7 @@ from aidata.paths import (
     job_log_path,
 )
 from aidata.store import AIDataStore, JobConflictError
-from chronos_ai.config import AISettings
+from cuadria_ai.config import AISettings
 
 logger = logging.getLogger("aidata.daemon")
 

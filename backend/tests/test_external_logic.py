@@ -1,7 +1,7 @@
 """Unit tests for MisProfesores parsers and SEP Cédula disambiguation."""
 
-from chronos_scrapers.external.cedula import parse_sep_record, select_best_bachelor_cedula
-from chronos_scrapers.external.misprofesores import (
+from cuadria_scrapers.external.cedula import parse_sep_record, select_best_bachelor_cedula
+from cuadria_scrapers.external.misprofesores import (
     parse_professors_dataset,
     parse_universities_page,
 )

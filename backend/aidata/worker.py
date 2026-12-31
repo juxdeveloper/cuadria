@@ -27,11 +27,11 @@ from typing import Any
 from aidata.bifrost_admin import BifrostAdmin
 from aidata.nimstats import get_healthy_nim_models
 from aidata.store import AIDataStore, merge_provider_stats
-from chronos_ai.bifrost_client import BifrostAuthError, BifrostClient, BifrostError
-from chronos_ai.config import AISettings, configure_logging
-from chronos_ai.db import AIDatabase
-from chronos_ai.pipeline import process_one_professor
-from chronos_ai.prompt import PROMPT_VERSION
+from cuadria_ai.bifrost_client import BifrostAuthError, BifrostClient, BifrostError
+from cuadria_ai.config import AISettings, configure_logging
+from cuadria_ai.db import AIDatabase
+from cuadria_ai.pipeline import process_one_professor
+from cuadria_ai.prompt import PROMPT_VERSION
 
 logger = logging.getLogger("aidata.worker")
 
@@ -873,7 +873,7 @@ async def _execute_job(job_id: int) -> int:
         if stop_flag[0]:
             store.finalize_job(job_id, status="paused")
             if saved > 0:
-                from chronos_scoring import safe_recompute_scores
+                from cuadria_scoring import safe_recompute_scores
 
                 safe_recompute_scores(settings.database_url)
             logger.info("Job %d paused cleanly (%d/%d done).", job_id, done, total)
@@ -881,7 +881,7 @@ async def _execute_job(job_id: int) -> int:
         final_status = "completed" if (failed == 0 or saved > 0 or skipped > 0) else "failed"
         store.finalize_job(job_id, status=final_status, last_error=last_error if failed > 0 else None)
         if saved > 0:
-            from chronos_scoring import safe_recompute_scores
+            from cuadria_scoring import safe_recompute_scores
 
             scoring_summary = safe_recompute_scores(settings.database_url)
             if scoring_summary is not None:
@@ -912,7 +912,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Isolated aidata batch worker subprocess")
     parser.add_argument("--job-id", type=int, required=True)
     args = parser.parse_args(argv)
-    configure_logging(os.getenv("CHRONOS_LOG_LEVEL", "INFO"))
+    configure_logging(os.getenv("CUADRIA_LOG_LEVEL", "INFO"))
     return asyncio.run(_execute_job(args.job_id))
 
 
