@@ -12,11 +12,16 @@
  * - Non-whitelisted callers always receive HTTP 403 with zero data.
  */
 
+import { authenticateRequest, withSessionCookie } from '../_googleAuth';
+
 interface Env {
   FIREBASE_PROJECT_ID?: string;
   FIREBASE_SERVICE_ACCOUNT_JSON?: string;
   GOOGLE_CLIENT_ID?: string;
   VITE_GOOGLE_CLIENT_ID?: string;
+  CUADRIA_SESSION_SECRET?: string;
+  CUADRIA_DATA_KEY?: string;
+  CUADRIX_TUNNEL_SECRET?: string;
   CUADRIA_SEM4_KEY?: string;
   SEM4_WHITELIST_EMAILS?: string;
 }
@@ -26,15 +31,6 @@ interface PagesContext {
   env: Env;
 }
 
-interface GoogleTokenInfo {
-  iss?: string;
-  aud?: string;
-  exp?: string;
-  sub?: string;
-  email?: string;
-  email_verified?: string | boolean;
-}
-
 interface ServiceAccount {
   client_email: string;
   private_key: string;
@@ -42,7 +38,6 @@ interface ServiceAccount {
 }
 
 const DEFAULT_WHITELIST = ['juxdeveloper@gmail.com'];
-const VALID_ISSUERS = new Set(['accounts.google.com', 'https://accounts.google.com']);
 
 let cachedSaToken: { token: string; expMs: number } | null = null;
 
@@ -137,41 +132,27 @@ async function getFirestoreAccessToken(saJson: string): Promise<string> {
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const { request, env } = context;
 
-  const authHeader = request.headers.get('Authorization') ?? '';
-  if (!authHeader.startsWith('Bearer ')) {
-    return jsonResponse({ error: 'Unauthorized: missing Google ID token' }, 401);
+  const auth = await authenticateRequest(request, env);
+  if (!auth) {
+    return jsonResponse(
+      { error: 'Unauthorized: invalid or expired session', code: 'SESSION_EXPIRED' },
+      401
+    );
   }
-  const idToken = authHeader.slice(7).trim();
-  if (!idToken) {
-    return jsonResponse({ error: 'Unauthorized: empty Google ID token' }, 401);
-  }
-
-  const expectedCid = (env.GOOGLE_CLIENT_ID ?? env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
-  const verifyRes = await fetch(
-    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
-  );
-  if (!verifyRes.ok) {
-    return jsonResponse({ error: 'Unauthorized: invalid Google ID token' }, 401);
-  }
-  const claims = (await verifyRes.json()) as GoogleTokenInfo;
-  if (
-    !claims.sub ||
-    !claims.email ||
-    !claims.iss ||
-    !VALID_ISSUERS.has(claims.iss) ||
-    (expectedCid && claims.aud !== expectedCid) ||
-    (claims.email_verified !== true && claims.email_verified !== 'true') ||
-    Number(claims.exp ?? '0') * 1000 <= Date.now()
-  ) {
-    return jsonResponse({ error: 'Unauthorized: invalid or expired Google ID token' }, 401);
-  }
+  const { claims, setCookieHeader } = auth;
 
   if (!isWhitelisted(claims.email, env.SEM4_WHITELIST_EMAILS)) {
-    return jsonResponse({ error: 'Forbidden: invite-only whitelist' }, 403);
+    return withSessionCookie(
+      jsonResponse({ error: 'Forbidden: invite-only whitelist' }, 403),
+      setCookieHeader
+    );
   }
 
   if (!env.FIREBASE_PROJECT_ID || !env.FIREBASE_SERVICE_ACCOUNT_JSON || !env.CUADRIA_SEM4_KEY) {
-    return jsonResponse({ error: 'Restricted bundle not configured' }, 503);
+    return withSessionCookie(
+      jsonResponse({ error: 'Restricted bundle not configured' }, 503),
+      setCookieHeader
+    );
   }
 
   try {
@@ -184,27 +165,36 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!res.ok) {
-      return jsonResponse({ error: `Bundle fetch failed (${res.status})` }, 502);
+      return withSessionCookie(
+        jsonResponse({ error: `Bundle fetch failed (${res.status})` }, 502),
+        setCookieHeader
+      );
     }
     const doc = (await res.json()) as { fields?: { enc?: { stringValue?: string } } };
     const encRaw = doc.fields?.enc?.stringValue;
     if (!encRaw) {
-      return jsonResponse({ error: 'Bundle missing in Firestore' }, 404);
+      return withSessionCookie(
+        jsonResponse({ error: 'Bundle missing in Firestore' }, 404),
+        setCookieHeader
+      );
     }
     const envelope = JSON.parse(encRaw) as { alg: string; kid: string; iv: string; ct: string };
-    return jsonResponse(
-      {
-        alg: envelope.alg ?? 'AES-256-GCM',
-        kid: envelope.kid,
-        key_b64: env.CUADRIA_SEM4_KEY,
-        envelope,
-      },
-      200
+    return withSessionCookie(
+      jsonResponse(
+        {
+          alg: envelope.alg ?? 'AES-256-GCM',
+          kid: envelope.kid,
+          key_b64: env.CUADRIA_SEM4_KEY,
+          envelope,
+        },
+        200
+      ),
+      setCookieHeader
     );
   } catch (err) {
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Server error' },
-      502
+    return withSessionCookie(
+      jsonResponse({ error: err instanceof Error ? err.message : 'Server error' }, 502),
+      setCookieHeader
     );
   }
 }

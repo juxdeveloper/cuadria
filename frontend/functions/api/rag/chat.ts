@@ -11,11 +11,13 @@
  *   quota enforcement and restricted `sem4` context isolation.
  */
 
-import { verifyGoogleIdToken } from '../_googleAuth';
+import { authenticateRequest, withSessionCookie } from '../_googleAuth';
 
 interface Env {
   GOOGLE_CLIENT_ID?: string;
   VITE_GOOGLE_CLIENT_ID?: string;
+  CUADRIA_SESSION_SECRET?: string;
+  CUADRIA_DATA_KEY?: string;
   CUADRIX_TUNNEL_URL?: string;
   CUADRIX_TUNNEL_SECRET?: string;
   SEM4_WHITELIST_EMAILS?: string;
@@ -52,20 +54,14 @@ function isWhitelisted(email: string, envList?: string): boolean {
 export async function onRequestPost(context: PagesContext): Promise<Response> {
   const { request, env } = context;
 
-  const authHeader = request.headers.get('Authorization') ?? '';
-  if (!authHeader.startsWith('Bearer ')) {
-    return jsonResponse({ error: 'Unauthorized: missing Google ID token' }, 401);
+  const auth = await authenticateRequest(request, env);
+  if (!auth) {
+    return jsonResponse(
+      { error: 'Unauthorized: invalid or expired session', code: 'SESSION_EXPIRED' },
+      401
+    );
   }
-  const idToken = authHeader.slice(7).trim();
-  if (!idToken) {
-    return jsonResponse({ error: 'Unauthorized: empty Google ID token' }, 401);
-  }
-
-  const expectedCid = (env.GOOGLE_CLIENT_ID ?? env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
-  const claims = await verifyGoogleIdToken(idToken, expectedCid);
-  if (!claims) {
-    return jsonResponse({ error: 'Unauthorized: invalid or expired Google ID token' }, 401);
-  }
+  const { claims, setCookieHeader } = auth;
 
   const tunnelUrl = (env.CUADRIX_TUNNEL_URL ?? '').trim().replace(/\/+$/, '');
   const tunnelSecret = (env.CUADRIX_TUNNEL_SECRET ?? '').trim();
@@ -126,25 +122,34 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
 
     const upstreamCt = (upstream.headers.get('content-type') ?? '').toLowerCase();
     if (wantStream && upstream.ok && upstreamCt.includes('text/event-stream') && upstream.body) {
-      return new Response(upstream.body, {
-        status: upstream.status,
-        headers: {
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-store, no-cache, must-revalidate',
-          'X-Accel-Buffering': 'no',
-        },
-      });
+      return withSessionCookie(
+        new Response(upstream.body, {
+          status: upstream.status,
+          headers: {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-store, no-cache, must-revalidate',
+            'X-Accel-Buffering': 'no',
+          },
+        }),
+        setCookieHeader
+      );
     }
 
     const upstreamText = await upstream.text();
-    return new Response(upstreamText, {
-      status: upstream.status,
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store, no-cache, must-revalidate',
-      },
-    });
+    return withSessionCookie(
+      new Response(upstreamText, {
+        status: upstream.status,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
+      }),
+      setCookieHeader
+    );
   } catch {
-    return jsonResponse({ error: 'Upstream RAG tunnel unreachable' }, 502);
+    return withSessionCookie(
+      jsonResponse({ error: 'Upstream RAG tunnel unreachable' }, 502),
+      setCookieHeader
+    );
   }
 }

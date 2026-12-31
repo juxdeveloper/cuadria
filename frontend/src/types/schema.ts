@@ -461,6 +461,7 @@ export interface CuadrixMessage {
   streaming?: boolean;
   queryId?: string;
   feedback?: 1 | -1 | null;
+  action?: 'reauth';
 }
 
 export interface CuadrixContextLog {

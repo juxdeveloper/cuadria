@@ -127,3 +127,61 @@ export function decodeGoogleIdTokenPayload(idToken: string): GoogleUserClaims {
     picture: parsed.picture,
   };
 }
+
+let silentRefreshInFlight: Promise<string | null> | null = null;
+
+/**
+ * Best-effort silent Google Identity Services token renewal (`auto_select: true`).
+ * Used only as a fallback when both the 1h Google ID token AND the 30-day
+ * server session cookie are absent/expired. Never throws or hangs.
+ */
+export function silentRefreshGoogleIdToken(timeoutMs = 4500): Promise<string | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  const clientId = getGoogleClientId();
+  if (!clientId) return Promise.resolve(null);
+  if (silentRefreshInFlight) return silentRefreshInFlight;
+
+  silentRefreshInFlight = (async () => {
+    try {
+      await loadGoogleIdentityScript();
+      const gsi = window.google?.accounts?.id;
+      if (!gsi) return null;
+
+      return await new Promise<string | null>((resolve) => {
+        let settled = false;
+        const done = (tok: string | null) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(tok);
+        };
+        const timer = window.setTimeout(() => done(null), timeoutMs);
+
+        try {
+          gsi.initialize({
+            client_id: clientId,
+            auto_select: true,
+            cancel_on_tap_outside: true,
+            context: 'use',
+            callback: (resp: GoogleCredentialResponse) => {
+              done(resp?.credential || null);
+            },
+          });
+          gsi.prompt?.((notification) => {
+            if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) {
+              done(null);
+            }
+          });
+        } catch {
+          done(null);
+        }
+      });
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    silentRefreshInFlight = null;
+  });
+
+  return silentRefreshInFlight;
+}

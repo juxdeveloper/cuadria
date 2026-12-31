@@ -451,15 +451,14 @@ async function performPush(keepalive = false): Promise<void> {
     return;
   }
 
-  if (!token) {
-    job.onStatus?.('idle');
-    return;
-  }
-
+  // Rely on either the Bearer Google ID token (if fresh) OR the 30-day HttpOnly
+  // `cuadria_session` cookie (`credentials: 'same-origin'`).
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${token}`,
   };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
 
   inFlightPush = true;
   lastPushAt = Date.now();
@@ -481,6 +480,7 @@ async function performPush(keepalive = false): Promise<void> {
 
       const res = await fetch('/api/profile', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers,
         body: JSON.stringify(payload),
         keepalive,
@@ -679,8 +679,7 @@ export async function pullRemoteProfileIfStale(
   maxAgeMs = 30_000
 ): Promise<{ state: Partial<SyncableProfileState>; updatedAt: number } | null> {
   if (Date.now() - lastPullAt < maxAgeMs) return null;
-  const token = getGoogleIdToken();
-  if (!token || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+  if (!email || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     return null;
   }
   return pullRemoteProfile(email);
@@ -689,17 +688,22 @@ export async function pullRemoteProfileIfStale(
 export async function pullRemoteProfile(
   email: string | null
 ): Promise<{ state: Partial<SyncableProfileState>; updatedAt: number } | null> {
-  const token = getGoogleIdToken();
-  if (!token || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+  if (!email || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     return loadLocalAccountProfile(email);
   }
+  const token = getGoogleIdToken();
   lastPullAt = Date.now();
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${token}`,
-  };
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
 
   try {
-    const res = await fetch('/api/profile', { method: 'GET', headers });
+    const res = await fetch('/api/profile', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers,
+    });
     if (res.ok) {
       const data = (await res.json()) as {
         blob?: string | null;

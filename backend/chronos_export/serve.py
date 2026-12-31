@@ -257,6 +257,9 @@ class CuadriaDevHandler(SimpleHTTPRequestHandler):
         if route not in tunnel_allowed and self._is_proxied_request():
             self._send_json(HTTPStatus.FORBIDDEN, {"error": "Forbidden via tunnel"})
             return
+        if route == "/api/session/logout":
+            self._send_json(HTTPStatus.OK, {"ok": True})
+            return
         if route == "/api/users/sync":
             if self._is_proxied_request():
                 ok, err_status, err_msg = self._verify_tunnel_secret()

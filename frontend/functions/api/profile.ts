@@ -13,13 +13,16 @@
  *   performs a deterministic union merge and retries. Zero lost updates.
  */
 
-import { verifyGoogleIdToken } from './_googleAuth';
+import { authenticateRequest, withSessionCookie } from './_googleAuth';
 
 interface Env {
   FIREBASE_PROJECT_ID?: string;
   FIREBASE_SERVICE_ACCOUNT_JSON?: string;
   GOOGLE_CLIENT_ID?: string;
   VITE_GOOGLE_CLIENT_ID?: string;
+  CUADRIA_SESSION_SECRET?: string;
+  CUADRIA_DATA_KEY?: string;
+  CUADRIX_TUNNEL_SECRET?: string;
 }
 
 interface PagesContext {
@@ -129,17 +132,6 @@ async function getFirestoreAccessToken(saJson: string): Promise<string> {
   return cachedSaToken.token;
 }
 
-async function authenticateGoogle(request: Request, env: Env): Promise<string | null> {
-  const authHeader = request.headers.get('Authorization') ?? '';
-  if (!authHeader.startsWith('Bearer ')) return null;
-  const idToken = authHeader.slice(7).trim();
-  if (!idToken) return null;
-
-  const expectedCid = (env.GOOGLE_CLIENT_ID ?? env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
-  const claims = await verifyGoogleIdToken(idToken, expectedCid);
-  return claims ? claims.sub : null;
-}
-
 function docUrl(projectId: string, sub: string): string {
   return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
     projectId
@@ -174,8 +166,9 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   if (!env.FIREBASE_PROJECT_ID || !env.FIREBASE_SERVICE_ACCOUNT_JSON) {
     return jsonResponse({ error: 'Firestore not configured' }, 503);
   }
-  const sub = await authenticateGoogle(request, env);
-  if (!sub) return jsonResponse({ error: 'Unauthorized' }, 401);
+  const auth = await authenticateRequest(request, env);
+  if (!auth) return jsonResponse({ error: 'Unauthorized', code: 'SESSION_EXPIRED' }, 401);
+  const sub = auth.claims.sub;
 
   try {
     const accessToken = await getFirestoreAccessToken(env.FIREBASE_SERVICE_ACCOUNT_JSON);
@@ -184,11 +177,14 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       sub,
       accessToken
     );
-    return jsonResponse({ blob, updatedAt, updateTime, bytes: blob ? blob.length : 0 }, 200);
+    return withSessionCookie(
+      jsonResponse({ blob, updatedAt, updateTime, bytes: blob ? blob.length : 0 }, 200),
+      auth.setCookieHeader
+    );
   } catch (err) {
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Firestore error' },
-      502
+    return withSessionCookie(
+      jsonResponse({ error: err instanceof Error ? err.message : 'Firestore error' }, 502),
+      auth.setCookieHeader
     );
   }
 }
@@ -198,8 +194,9 @@ export async function onRequestPut(context: PagesContext): Promise<Response> {
   if (!env.FIREBASE_PROJECT_ID || !env.FIREBASE_SERVICE_ACCOUNT_JSON) {
     return jsonResponse({ error: 'Firestore not configured' }, 503);
   }
-  const sub = await authenticateGoogle(request, env);
-  if (!sub) return jsonResponse({ error: 'Unauthorized' }, 401);
+  const auth = await authenticateRequest(request, env);
+  if (!auth) return jsonResponse({ error: 'Unauthorized', code: 'SESSION_EXPIRED' }, 401);
+  const sub = auth.claims.sub;
 
   let body: { blob?: unknown; updatedAt?: unknown; ifUpdateTime?: unknown };
   try {
@@ -250,35 +247,47 @@ export async function onRequestPut(context: PagesContext): Promise<Response> {
       const errText = await res.text().catch(() => '');
       if (errText.includes('FAILED_PRECONDITION') || res.status === 409) {
         const latest = await readProfileDoc(env.FIREBASE_PROJECT_ID, sub, accessToken);
-        return jsonResponse(
-          {
-            conflict: true,
-            blob: latest.blob,
-            updatedAt: latest.updatedAt,
-            updateTime: latest.updateTime,
-          },
-          409
+        return withSessionCookie(
+          jsonResponse(
+            {
+              conflict: true,
+              blob: latest.blob,
+              updatedAt: latest.updatedAt,
+              updateTime: latest.updateTime,
+            },
+            409
+          ),
+          auth.setCookieHeader
         );
       }
-      return jsonResponse({ error: `Firestore bad request (${res.status})` }, 400);
+      return withSessionCookie(
+        jsonResponse({ error: `Firestore bad request (${res.status})` }, 400),
+        auth.setCookieHeader
+      );
     }
     if (!res.ok) {
-      return jsonResponse({ error: `Firestore write failed (${res.status})` }, 502);
+      return withSessionCookie(
+        jsonResponse({ error: `Firestore write failed (${res.status})` }, 502),
+        auth.setCookieHeader
+      );
     }
     const saved = (await res.json()) as FirestoreDoc;
-    return jsonResponse(
-      {
-        ok: true,
-        updatedAt,
-        updateTime: saved.updateTime ?? null,
-        bytes: body.blob.length,
-      },
-      200
+    return withSessionCookie(
+      jsonResponse(
+        {
+          ok: true,
+          updatedAt,
+          updateTime: saved.updateTime ?? null,
+          bytes: body.blob.length,
+        },
+        200
+      ),
+      auth.setCookieHeader
     );
   } catch (err) {
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Firestore error' },
-      502
+    return withSessionCookie(
+      jsonResponse({ error: err instanceof Error ? err.message : 'Firestore error' }, 502),
+      auth.setCookieHeader
     );
   }
 }

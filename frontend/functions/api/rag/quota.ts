@@ -6,11 +6,13 @@
  * `juxdeveloper@gmail.com` after cryptographic Google ID token verification.
  */
 
-import { verifyGoogleIdToken } from '../_googleAuth';
+import { authenticateRequest, withSessionCookie } from '../_googleAuth';
 
 interface Env {
   GOOGLE_CLIENT_ID?: string;
   VITE_GOOGLE_CLIENT_ID?: string;
+  CUADRIA_SESSION_SECRET?: string;
+  CUADRIA_DATA_KEY?: string;
   CUADRIX_TUNNEL_URL?: string;
   CUADRIX_TUNNEL_SECRET?: string;
 }
@@ -35,16 +37,9 @@ function jsonResponse(payload: unknown, status: number): Response {
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const { request, env } = context;
 
-  const authHeader = request.headers.get('Authorization') ?? '';
-  if (!authHeader.startsWith('Bearer ')) {
-    return jsonResponse({ error: 'Unauthorized' }, 401);
-  }
-  const idToken = authHeader.slice(7).trim();
-  if (!idToken) return jsonResponse({ error: 'Unauthorized' }, 401);
-
-  const expectedCid = (env.GOOGLE_CLIENT_ID ?? env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
-  const claims = await verifyGoogleIdToken(idToken, expectedCid);
-  if (!claims) return jsonResponse({ error: 'Unauthorized' }, 401);
+  const auth = await authenticateRequest(request, env);
+  if (!auth) return jsonResponse({ error: 'Unauthorized', code: 'SESSION_EXPIRED' }, 401);
+  const { claims, setCookieHeader } = auth;
 
   const tunnelUrl = (env.CUADRIX_TUNNEL_URL ?? '').trim().replace(/\/+$/, '');
   const tunnelSecret = (env.CUADRIX_TUNNEL_SECRET ?? '').trim();
@@ -65,14 +60,20 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       },
     });
     const text = await upstream.text();
-    return new Response(text, {
-      status: upstream.status,
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store, no-cache, must-revalidate',
-      },
-    });
+    return withSessionCookie(
+      new Response(text, {
+        status: upstream.status,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
+      }),
+      setCookieHeader
+    );
   } catch {
-    return jsonResponse({ error: 'Upstream quota unavailable' }, 502);
+    return withSessionCookie(
+      jsonResponse({ error: 'Upstream quota unavailable' }, 502),
+      setCookieHeader
+    );
   }
 }

@@ -12,7 +12,10 @@ import { Toaster, toast } from 'sonner';
 import { useAppStore } from './store/useAppStore';
 import { vaultClient } from './lib/vaultClient';
 import { isLocalDevHost, type UnlockResponse } from './lib/auth';
-import { decodeGoogleIdTokenPayload } from './lib/googleAuth';
+import {
+  decodeGoogleIdTokenPayload,
+  silentRefreshGoogleIdToken,
+} from './lib/googleAuth';
 import {
   chatsSignature,
   flushProfilePush,
@@ -192,7 +195,7 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     };
 
     const syncChats = async (maxAgeMs = 30_000) => {
-      if (!getGoogleIdToken()) return;
+      if (!userEmail) return;
       const remote = await pullRemoteProfileIfStale(userEmail, maxAgeMs);
       if (cancelled || !remote) return;
       applyMergedFromRemote(remote.state.cuadrixChats ?? [], remote.state.deletedCuadrixChatIds);
@@ -265,10 +268,58 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   const handleLogout = () => {
     void vaultClient.clearRestrictedSem4Bundle();
+    saveGoogleIdToken(null);
+    window.google?.accounts?.id?.disableAutoSelect?.();
+    void fetch('/api/session/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+    }).catch(() => undefined);
     setUnlocked(false);
     setAuthUser(null);
     navigate('/welcome');
   };
+
+  const handleSilentReauth = useCallback(async (): Promise<string | null> => {
+    const existing = getGoogleIdToken();
+    if (existing) {
+      // Upgrade existing bearer token to a 30-day HttpOnly cookie silently
+      void fetch('/api/session/unlock', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${existing}`,
+        },
+        body: JSON.stringify({ idToken: existing }),
+      }).catch(() => undefined);
+      return existing;
+    }
+    const fresh = await silentRefreshGoogleIdToken();
+    if (!fresh) return null;
+    saveGoogleIdToken(fresh);
+    try {
+      const unlockRes = await fetch('/api/session/unlock', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${fresh}`,
+        },
+        body: JSON.stringify({ idToken: fresh }),
+      });
+      if (!unlockRes.ok) return null;
+      return fresh;
+    } catch {
+      return fresh;
+    }
+  }, []);
+
+  const handleReconnectLogin = useCallback(() => {
+    // Preserve all chats, schedules, presets, and IndexedDB cache; just open /login.
+    saveGoogleIdToken(null);
+    setUnlocked(false);
+    navigate('/login');
+  }, [navigate, setUnlocked]);
 
   const activeSchoolName = activeSchoolSlug
     ? getSchoolShortName(activeSchoolSlug)
@@ -449,6 +500,8 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         onUpdateMessage={updateCuadrixMessage}
         onUpdateContextLog={updateCuadrixContextLog}
         getAuthToken={() => Promise.resolve(getGoogleIdToken())}
+        onSilentReauth={handleSilentReauth}
+        onReconnectLogin={handleReconnectLogin}
         userPhoto={userPhoto}
         userName={userName}
       />
@@ -529,14 +582,18 @@ const AppRoutes: React.FC = () => {
           }
           if (!restored) {
             const validToken = getGoogleIdToken();
-            if (validToken) {
+            if (validToken || !isLocalDevHost()) {
+              const unlockHeaders: Record<string, string> = {
+                'Content-Type': 'application/json',
+              };
+              if (validToken) {
+                unlockHeaders.Authorization = `Bearer ${validToken}`;
+              }
               const unlockRes = await fetch('/api/session/unlock', {
                 method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${validToken}`,
-                },
-                body: JSON.stringify({ idToken: validToken }),
+                credentials: 'same-origin',
+                headers: unlockHeaders,
+                body: JSON.stringify(validToken ? { idToken: validToken } : {}),
               });
               if (unlockRes.ok) {
                 const unlock = (await unlockRes.json()) as UnlockPayload;
@@ -565,8 +622,8 @@ const AppRoutes: React.FC = () => {
 
           if (!cancelled && restored) {
             const currentEmail = useAppStore.getState().userEmail;
-            // 0. Pull latest remote chats/profile on app restore with tombstone-aware merge
-            if (currentEmail && getGoogleIdToken()) {
+            // 0. Pull latest remote chats/profile on app restore (uses Bearer OR 30-day HttpOnly cookie!)
+            if (currentEmail) {
               try {
                 const remote = await pullRemoteProfileIfStale(currentEmail, 0);
                 if (!cancelled && remote?.state) {
@@ -596,13 +653,18 @@ const AppRoutes: React.FC = () => {
               }
             }
 
-            // 2. Refresh sem4 from server whenever a valid Google ID token exists
+            // 2. Refresh sem4 from server (uses Bearer OR 30-day HttpOnly cookie)
             const activeIdToken = getGoogleIdToken();
-            if (activeIdToken) {
+            if (activeIdToken || !isLocalDevHost()) {
               try {
+                const sem4Headers: Record<string, string> = {};
+                if (activeIdToken) {
+                  sem4Headers.Authorization = `Bearer ${activeIdToken}`;
+                }
                 const sem4Res = await fetch('/api/restricted/sem4', {
                   method: 'GET',
-                  headers: { Authorization: `Bearer ${activeIdToken}` },
+                  credentials: 'same-origin',
+                  headers: sem4Headers,
                 });
                 if (sem4Res.ok) {
                   const sem4Payload = (await sem4Res.json()) as {
@@ -857,6 +919,7 @@ const AppRoutes: React.FC = () => {
       try {
         const res = await fetch('/api/session/unlock', {
           method: 'POST',
+          credentials: 'same-origin',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${idToken}`,

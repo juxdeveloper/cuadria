@@ -40,6 +40,10 @@ export interface CuadrixWidgetProps {
   smartOffset?: boolean;
   /** Optional bearer token provider for authenticated Oracle tunnel calls. */
   getAuthToken?: () => Promise<string | null>;
+  /** Optional silent Google session refresher invoked transparently on HTTP 401. */
+  onSilentReauth?: () => Promise<string | null>;
+  /** Optional reconnect callback (navigates to /login preserving local state). */
+  onReconnectLogin?: () => void;
   /** Optional controlled multi-chat sessions (falls back to localStorage when omitted). */
   chats?: CuadrixChatSession[];
   activeChatId?: string | null;
@@ -731,6 +735,8 @@ export const CuadrixWidget: React.FC<CuadrixWidgetProps> = ({
   context = { view: 'general', label: 'General' },
   smartOffset = false,
   getAuthToken,
+  onSilentReauth,
+  onReconnectLogin,
   chats: controlledChats,
   activeChatId: controlledActiveChatId,
   onCreateChat,
@@ -1122,17 +1128,19 @@ export const CuadrixWidget: React.FC<CuadrixWidgetProps> = ({
   }, []);
 
   // Sync real server-side daily quota from PostgreSQL immediately when opening Cuadrix
-  // (prevents visual reset to 0/20 on reload or logout/login; server always enforces limit).
+  // (uses Bearer Google ID token if fresh, OR the 30-day HttpOnly `cuadria_session` cookie).
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
     void (async () => {
       try {
         const token = getAuthToken ? await getAuthToken() : null;
-        if (!token) return;
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
         const res = await fetch('/api/rag/quota', {
           method: 'GET',
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: 'same-origin',
+          headers,
         });
         if (!res.ok || cancelled) return;
         const q = (await res.json()) as { used?: number; unlimited?: boolean };
@@ -1263,24 +1271,38 @@ export const CuadrixWidget: React.FC<CuadrixWidgetProps> = ({
       };
 
       try {
-        const token = getAuthToken ? await getAuthToken() : null;
-        const headers: Record<string, string> = {
-          'Content-Type': 'application/json',
-          Accept: 'text/event-stream, application/json',
-        };
-        if (token) headers.Authorization = `Bearer ${token}`;
-
-        const res = await fetch('/api/rag/chat', {
-          method: 'POST',
-          headers,
-          signal: controller.signal,
-          body: JSON.stringify({
-            message: trimmed,
-            stream: true,
-            historyWindow: historySnapshot,
-            context: outboundContext,
-          }),
+        const payloadBody = JSON.stringify({
+          message: trimmed,
+          stream: true,
+          historyWindow: historySnapshot,
+          context: outboundContext,
         });
+
+        const doChatFetch = (bearer: string | null) => {
+          const headers: Record<string, string> = {
+            'Content-Type': 'application/json',
+            Accept: 'text/event-stream, application/json',
+          };
+          if (bearer) headers.Authorization = `Bearer ${bearer}`;
+          return fetch('/api/rag/chat', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers,
+            signal: controller.signal,
+            body: payloadBody,
+          });
+        };
+
+        const token = getAuthToken ? await getAuthToken() : null;
+        let res = await doChatFetch(token);
+
+        // Transparently attempt silent Google renewal once on 401 (e.g. legacy 1h token expired)
+        if (res.status === 401 && onSilentReauth) {
+          const refreshed = await onSilentReauth().catch(() => null);
+          if (refreshed) {
+            res = await doChatFetch(refreshed);
+          }
+        }
 
         if (!res.ok) {
           if (res.status === 429) {
@@ -1304,8 +1326,9 @@ export const CuadrixWidget: React.FC<CuadrixWidgetProps> = ({
           if (res.status === 401) {
             updateMessage(targetChatId, assistantId, {
               content:
-                'Tu sesión de Google expiró o no se encontró. Cierra y vuelve a iniciar sesión para seguir consultando a Cuadrix.',
+                'Tu sesión de Google necesita renovarse. Tus chats y horarios están a salvo.',
               streaming: false,
+              action: 'reauth',
             });
             return;
           }
@@ -1452,6 +1475,7 @@ export const CuadrixWidget: React.FC<CuadrixWidgetProps> = ({
       getAuthToken,
       isControlled,
       loading,
+      onSilentReauth,
       onUpdateContextLog,
       remaining,
       renameChat,
@@ -2162,6 +2186,15 @@ export const CuadrixWidget: React.FC<CuadrixWidgetProps> = ({
                             ) : (
                               ''
                             )}
+                            {!isUser && !m.streaming && m.action === 'reauth' && onReconnectLogin && (
+                              <button
+                                type="button"
+                                onClick={onReconnectLogin}
+                                className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-ivory)] px-3 py-1.5 text-xs font-semibold text-[var(--text-on-ivory)] transition-opacity hover:opacity-90"
+                              >
+                                Reconectar con Google
+                              </button>
+                            )}
                           </div>
 
                           {!isUser && !m.streaming && m.content && m.queryId && activeChat && (
@@ -2183,13 +2216,14 @@ export const CuadrixWidget: React.FC<CuadrixWidgetProps> = ({
                                       });
                                       try {
                                         const tok = getAuthToken ? await getAuthToken() : null;
-                                        if (!tok) return;
+                                        const fbHeaders: Record<string, string> = {
+                                          'Content-Type': 'application/json',
+                                        };
+                                        if (tok) fbHeaders.Authorization = `Bearer ${tok}`;
                                         await fetch('/api/rag/feedback', {
                                           method: 'POST',
-                                          headers: {
-                                            'Content-Type': 'application/json',
-                                            Authorization: `Bearer ${tok}`,
-                                          },
+                                          credentials: 'same-origin',
+                                          headers: fbHeaders,
                                           body: JSON.stringify({
                                             queryId: m.queryId,
                                             feedback: nextVal,
